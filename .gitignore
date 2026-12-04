@@ -1,0 +1,73 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+env/
+venv/
+ENV/
+
+# Environment and Secrets (CRITICAL)
+.env
+.env.local
+.env.*.local
+*.env
+
+# Operating System Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Experiments & Patient Data (Privacy & Big Media Files)
+experiments/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wav
+*.mp3
+
+# Editor and Backup files
+*.bak
+*.swp
+*.swo
+*~
+*.orig
+
+# Scratch and Temp files
+scratch/
+tmp/
+*.tmp
+
+# Agent configuration and local rules
+.agents/
+
+# Inter-rater reliability: campione con audio dei pazienti e chiave del primo valutatore
+irr/dati/

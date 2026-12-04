@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valutazione IRR</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e2e0da;
+  --accent: #2f5d8a; --accent-ink: #ffffff; --accent-soft: #e6eef6;
+  --ok: #2e7d4f; --ok-soft: #e4f2ea; --warn: #a6620c; --warn-soft: #fbf0df; --bad: #b3362f; --bad-soft: #f8e5e3;
+  --chip: #efede8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151514; --panel: #1f1f1d; --ink: #ecebe7; --muted: #a09e98; --line: #34332f;
+    --accent: #7fb0df; --accent-ink: #10202f; --accent-soft: #22303d;
+    --ok: #74c49a; --ok-soft: #1e3328; --warn: #e3a95b; --warn-soft: #3a2c18; --bad: #ec8a83; --bad-soft: #3d2120;
+    --chip: #2a2a27;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; margin: 0 8px 0 0; }
+.progress { flex: 1; min-width: 90px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.bar { flex: 1; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .2s; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 12px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.danger { background: #c62828; color: #fff; border-color: #c62828; }
+.btn.danger:not(:disabled):hover { background: #a91f1f; }
+.reset-dlg { max-width: 480px; }
+.reset-dlg input[type=text] { display: block; width: 100%; margin: 8px 0 18px; }
+.reset-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.layout { display: grid; grid-template-columns: 190px 1fr; gap: 0; min-height: calc(100vh - 54px); }
+nav { border-right: 1px solid var(--line); padding: 12px; overflow-y: auto; max-height: calc(100vh - 54px); position: sticky; top: 54px; }
+nav .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+nav button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+nav button.done { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+nav button.partial { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+nav button.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+nav .legend { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+main { padding: 20px 24px 60px; max-width: 1100px; }
+.item-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.item-head h2 { margin: 0; font-size: 22px; }
+.item-head .status { font-size: 13px; color: var(--muted); }
+.top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.card h3 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.frame img { width: 100%; border-radius: 6px; display: block; background: #000; cursor: zoom-in; }
+.vlm { font-size: 14px; background: var(--chip); padding: 10px 12px; border-radius: 6px; margin: 0 0 12px; }
+.choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.choice { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 7px 14px; }
+.choice[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.choice[aria-pressed="true"].c-ok { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.choice[aria-pressed="true"].c-bad { background: var(--bad); border-color: var(--bad); color: var(--panel); }
+.choice:disabled { opacity: .35; cursor: not-allowed; }
+.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.hint.warn { color: var(--warn); }
+audio { width: 100%; margin-bottom: 4px; }
+.player-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+.seg { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.seg.playing { border-color: var(--accent); background: var(--accent-soft); }
+.seg-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.seg-top .time { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.seg-top .spacer { flex: 1; }
+.seg-top .vote-label { font-size: 13px; color: var(--muted); }
+.vote { min-width: 36px; padding: 4px 10px; }
+textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; resize: vertical; }
+textarea.edited { border-color: var(--warn); }
+.whisper-orig { font-size: 12px; color: var(--muted); margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+.whisper-orig button { border: none; background: none; color: var(--accent); padding: 0; font-size: 12px; text-decoration: underline; }
+.nav-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); max-width: 760px; width: calc(100% - 32px); padding: 22px 26px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin-top: 0; }
+dialog h4 { margin: 18px 0 6px; }
+dialog ul { padding-left: 20px; margin: 6px 0; }
+dialog li { margin-bottom: 4px; }
+.zoom { padding: 0; max-width: 95vw; width: auto; background: #000; }
+.zoom img { display: block; max-width: 95vw; max-height: 90vh; }
+input[type=text] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 100px; }
+.saved { font-size: 12px; color: var(--muted); }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  nav { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--line); }
+  nav .grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+  .top { grid-template-columns: 1fr; }
+  main { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Valutazione IRR</h1>
+  <label class="saved">Valutatore <input type="text" id="rater"></label>
+  <div class="progress"><div class="bar"><i id="bar"></i></div><span id="progressText"></span></div>
+  <span class="saved" id="savedText"></span>
+  <button class="btn" id="btnHelp">Istruzioni</button>
+  <button class="btn" id="btnReset">Ricomincia</button>
+  <button class="btn" id="btnImport">Importa</button>
+  <button class="btn primary" id="btnExport">Esporta risultati</button>
+  <input type="file" id="fileImport" accept="application/json" hidden>
+</header>
+
+<div class="layout">
+  <nav>
+    <div class="grid" id="navGrid"></div>
+    <div class="legend">
+      <div><span class="dot"></span>da fare</div>
+      <div><span class="dot" style="background:var(--warn-soft);border-color:var(--warn)"></span>iniziato</div>
+      <div><span class="dot" style="background:var(--ok-soft);border-color:var(--ok)"></span>completo</div>
+      <div style="margin-top:8px">Frecce ← → per spostarsi tra gli stimoli.</div>
+    </div>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<dialog id="help">
+  <h2 tabindex="-1" autofocus style="outline:none">Istruzioni</h2>
+  <p>Per ogni stimolo vedi il fotogramma mostrato al paziente e la descrizione generata dal modello visivo (VLM), e ascolti la clip audio con la trascrizione automatica di Whisper. Valuta in modo indipendente: non ci sono annotazioni di altri valutatori né verdetti dell'IA. L'ordine degli stimoli è casuale.</p>
+
+  <h4>1. Audio e trascrizione (per ogni segmento)</h4>
+  <ul>
+    <li><b>Qualità audio</b>:
+      <ul>
+        <li><b>0</b>: audio inesistente o distrutto, impossibile da decifrare.</li>
+        <li><b>1</b>: per capire cosa dice <b>devi concentrarti</b>. Basta un audio rovinato anche solo in parte: rumore di fondo, volume basso, parole poco scandite o sovrapposte.</li>
+        <li><b>2</b>: capisci cosa dice <b>anche ascoltando rilassato</b>, senza nessuno sforzo: il paziente parla in modo chiaro, il volume è buono e l'audio non è rovinato.</li>
+      </ul>
+      Il criterio decisivo fra 1 e 2: «devo concentrarmi per capire» → 1; «capisco anche da rilassato» → 2.
+    </li>
+    <li><b>Trascrizione</b>: il riquadro contiene il testo di Whisper. Correggilo in modo che riporti esattamente ciò che senti (parole, non punteggiatura). Se è già corretto, lascialo così. Se un segmento ha voto 0, non serve correggerlo.</li>
+    <li>Con il pulsante ▶ ascolti solo quel segmento; il lettore in alto riproduce tutta la clip, che comprende un po' di contesto prima e dopo.</li>
+  </ul>
+
+  <h4>2. Descrizione del modello visivo</h4>
+  <ul>
+    <li><b>Corretta</b> o <b>Errata</b>. Sii permissivo: la descrizione è <b>Corretta</b> se nomina l'oggetto mostrato nella figura, anche se contiene altri dettagli o altri oggetti.</li>
+    <li><b>Ignora</b>: il fotogramma non è uno stimolo del test (schermata di transizione, preparazione, desktop…).</li>
+  </ul>
+
+  <h4>3. Risposta del paziente</h4>
+  <ul>
+    <li><b>Corretto</b> o <b>Errato</b>.</li>
+    <li>La risposta è <b>Corretta</b> se il paziente pronuncia il nome dell'oggetto mostrato in un punto qualsiasi della clip, anche insieme ad altre parole e in qualunque ordine. Per esempio, con una pera sullo schermo vanno bene sia «pera, scarpa» sia «scarpa, pera». I confini temporali delle scene sono automatici e la clip può contenere anche la risposta allo stimolo precedente o successivo: non contano l'ordine né il momento esatto.</li>
+    <li><b>Off-task</b>: in quell'intervallo paziente e operatore parlano d'altro e il test non viene svolto.</li>
+    <li>Se un segmento ha qualità audio 0, la risposta del paziente per definizione <b>non è valutabile</b> (non si può giudicare ciò che non si sente). Lo stesso vale se lo stimolo è marcato <i>Ignora</i>. In questi casi Corretto/Errato si disattivano.</li>
+  </ul>
+
+  <h4>Salvataggio</h4>
+  <p>Tutto viene salvato automaticamente in questo browser: puoi chiudere la pagina e riprendere. Per sicurezza, ogni tanto e alla fine premi <b>Esporta risultati</b> e invia il file <code>.json</code> scaricato. Con <b>Importa</b> puoi ricaricare un file esportato (per esempio su un altro computer). <b>Ricomincia</b> cancella tutte le valutazioni salvate nel browser: per confermare bisogna scrivere «ricomincia».</p>
+  <div style="text-align:right;margin-top:16px"><button class="btn primary" id="btnHelpClose">Inizia</button></div>
+</dialog>
+
+<dialog id="resetDlg" class="reset-dlg">
+  <h2>Ricominciare da capo?</h2>
+  <p>Verranno cancellate tutte le valutazioni salvate in questo browser (<b id="resetCount">0</b> stimoli iniziati o completi). <b>L'operazione non si può annullare.</b> Se vuoi conservarle, chiudi questa finestra ed esporta prima i risultati.</p>
+  <label for="resetInput">Per confermare scrivi <b>ricomincia</b></label>
+  <input type="text" id="resetInput" autocomplete="off" spellcheck="false">
+  <div class="reset-actions">
+    <button class="btn" id="resetCancel">Annulla</button>
+    <button class="btn danger" id="resetConfirm" disabled>Cancella tutto e ricomincia</button>
+  </div>
+</dialog>
+
+<dialog class="zoom" id="zoom"><img id="zoomImg" alt="Fotogramma ingrandito"></dialog>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const DATA = window.IRR_DATA;
+  const main = document.getElementById('main');
+  if (!DATA || !DATA.items) {
+    main.innerHTML = '<p>File <code>data.js</code> non trovato: apri <code>index.html</code> dalla cartella del pacchetto estratta dallo zip.</p>';
+    return;
+  }
+  const ITEMS = DATA.items;
+  const STORE_KEY = 'irr-board:' + (DATA.meta.sample_id || DATA.meta.created) + ':' + ITEMS.length;
+  const $ = (id) => document.getElementById(id);
+
+  let state = { rater: DATA.meta.rater || '', current: 0, answers: {} };
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) state = Object.assign(state, JSON.parse(raw));
+  } catch (e) { /* storage non disponibile: si lavora in memoria, l'esportazione resta disponibile */ }
+
+  function persist() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      $('savedText').textContent = 'Salvato ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      $('savedText').textContent = 'Salvataggio automatico non disponibile: esporta spesso';
+    }
+  }
+
+  function ans(item) {
+    if (!state.answers[item.id]) {
+      const segs = {};
+      item.segments.forEach(s => segs[s.id] = { text: s.whisper, vote: null });
+      state.answers[item.id] = { segments: segs, visione: null, esito: null };
+    }
+    return state.answers[item.id];
+  }
+
+  function isLocked(item, a) {
+    return a.visione === 'Ignora' || item.segments.some(s => a.segments[s.id].vote === 0);
+  }
+
+  function status(item) {
+    const a = state.answers[item.id];
+    if (!a) return 'todo';
+    const votes = item.segments.every(s => a.segments[s.id].vote !== null);
+    const esitoOk = a.esito !== null || isLocked(item, a);
+    if (votes && a.visione && esitoOk) return 'done';
+    const any = a.visione || a.esito || item.segments.some(s => a.segments[s.id].vote !== null || a.segments[s.id].text !== s.whisper);
+    return any ? 'partial' : 'todo';
+  }
+
+  const fmt = (t) => { const m = Math.floor(t / 60), s = (t - m * 60).toFixed(1); return m + ':' + (s < 10 ? '0' : '') + s; };
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function renderNav() {
+    const grid = $('navGrid');
+    grid.innerHTML = '';
+    ITEMS.forEach((it, i) => {
+      const b = document.createElement('button');
+      const st = status(it);
+      b.textContent = it.id;
+      b.className = (st === 'done' ? 'done' : st === 'partial' ? 'partial' : '') + (i === state.current ? ' current' : '');
+      b.onclick = () => go(i);
+      grid.appendChild(b);
+    });
+    const done = ITEMS.filter(it => status(it) === 'done').length;
+    $('bar').style.width = (100 * done / ITEMS.length) + '%';
+    $('progressText').textContent = done + ' / ' + ITEMS.length + ' completi';
+  }
+
+  function choiceGroup(name, options, value, disabledFn) {
+    return '<div class="choices" data-group="' + name + '">' + options.map(o =>
+      '<button class="choice ' + (o.cls || '') + '" data-value="' + o.v + '" aria-pressed="' + (value === o.v) + '"' +
+      (disabledFn && disabledFn(o.v) ? ' disabled' : '') + '>' + o.label + '</button>').join('') + '</div>';
+  }
+
+  let stopAt = null;
+
+  function render() {
+    const item = ITEMS[state.current];
+    const a = ans(item);
+    const locked = isLocked(item, a);
+    if (locked && (a.esito === 'Corretto' || a.esito === 'Errato')) a.esito = null;
+
+    const segHtml = item.segments.length ? item.segments.map(s => {
+      const sa = a.segments[s.id];
+      const edited = sa.text !== s.whisper;
+      return '<div class="seg" data-seg="' + s.id + '" data-start="' + s.start + '" data-end="' + s.end + '">' +
+        '<div class="seg-top"><button class="btn play-seg" title="Ascolta il segmento">▶</button>' +
+        '<span class="time">' + fmt(s.start) + ' – ' + fmt(s.end) + '</span><span class="spacer"></span>' +
+        '<span class="vote-label">Qualità</span>' +
+        [0, 1, 2].map(v => '<button class="choice vote" data-vote="' + v + '" aria-pressed="' + (sa.vote === v) + '" title="' +
+          ['Audio inesistente o distrutto, impossibile da decifrare', 'Devo concentrarmi per capire (audio rovinato, anche solo in parte)', 'Capisco anche ascoltando rilassato'][v] + '">' + v + '</button>').join('') +
+        '</div><textarea rows="2" class="' + (edited ? 'edited' : '') + '" aria-label="Trascrizione corretta">' + esc(sa.text) + '</textarea>' +
+        '<div class="whisper-orig"' + (edited ? '' : ' hidden') + '>Whisper: «' + esc(s.whisper) + '» <button class="reset">ripristina</button></div>' +
+        '</div>';
+    }).join('') : '<p class="hint">Whisper non ha rilevato parlato in questo intervallo. Ascolta comunque la clip.</p>';
+
+    main.innerHTML =
+      '<div class="item-head"><h2>' + item.id + '</h2><span class="status" id="itemStatus"></span></div>' +
+      '<div class="top">' +
+        '<div class="card frame"><h3>Stimolo mostrato</h3><img src="' + item.img + '" alt="Fotogramma dello stimolo ' + item.id + '"></div>' +
+        '<div class="card"><h3>2 · Descrizione del modello visivo</h3><p class="vlm">' + esc(item.vlm) + '</p>' +
+          choiceGroup('visione', [{ v: 'Corretta', label: 'Corretta', cls: 'c-ok' }, { v: 'Errata', label: 'Errata', cls: 'c-bad' }, { v: 'Ignora', label: 'Ignora (non è uno stimolo)' }], a.visione) +
+        '</div>' +
+      '</div>' +
+      '<div class="card"><h3>1 · Audio e trascrizione Whisper</h3>' +
+        '<audio id="player" controls preload="auto" src="' + item.audio + '"></audio>' +
+        '<div class="player-row">Lo stimolo è sullo schermo da ' + fmt(item.scene[0]) + ' a ' + fmt(item.scene[1]) + ' della clip.' +
+        '<span style="flex:1"></span>Velocità <button class="btn" id="spd" style="padding:2px 8px">1×</button></div>' +
+        segHtml +
+      '</div>' +
+      '<div class="card"><h3>3 · Risposta del paziente</h3>' +
+        choiceGroup('esito', [{ v: 'Corretto', label: 'Corretto', cls: 'c-ok' }, { v: 'Errato', label: 'Errato', cls: 'c-bad' }, { v: 'Off-task', label: 'Off-task' }],
+          a.esito, v => locked && v !== 'Off-task') +
+        '<p class="hint warn" id="lockHint" hidden></p>' +
+      '</div>' +
+      '<div class="nav-row"><button class="btn" id="prev"' + (state.current === 0 ? ' disabled' : '') + '>← Precedente</button>' +
+      '<button class="btn primary" id="next">' + (state.current === ITEMS.length - 1 ? 'Fine' : 'Successivo →') + '</button></div>';
+
+    wire(item, a);
+    refresh(item, a);
+  }
+
+  // Aggiorna pulsanti e stato senza ricostruire la pagina, così il lettore audio non si interrompe
+  function refresh(item, a) {
+    const locked = isLocked(item, a);
+    if (locked && (a.esito === 'Corretto' || a.esito === 'Errato')) { a.esito = null; persist(); }
+    main.querySelectorAll('[data-group]').forEach(g => g.querySelectorAll('.choice').forEach(b => {
+      b.setAttribute('aria-pressed', String(a[g.dataset.group] === b.dataset.value));
+      if (g.dataset.group === 'esito') b.disabled = locked && b.dataset.value !== 'Off-task';
+    }));
+    main.querySelectorAll('.seg').forEach(el => {
+      const vote = a.segments[el.dataset.seg].vote;
+      el.querySelectorAll('[data-vote]').forEach(b => b.setAttribute('aria-pressed', String(vote === Number(b.dataset.vote))));
+    });
+    const hint = $('lockHint');
+    hint.hidden = !locked;
+    hint.textContent = locked ? 'Non valutabile: ' + (a.visione === 'Ignora' ? 'lo stimolo è marcato Ignora.' : 'c\'è un segmento con qualità audio 0.') + ' Seleziona Off-task solo se pertinente.' : '';
+    const st = status(item);
+    $('itemStatus').textContent = (state.current + 1) + ' di ' + ITEMS.length + ' · ' + (st === 'done' ? 'completo' : st === 'partial' ? 'da completare' : 'da fare');
+    renderNav();
+  }
+
+  function wire(item, a) {
+    const player = $('player');
+    main.querySelector('.frame img').onclick = (e) => { $('zoomImg').src = e.target.src; $('zoom').showModal(); };
+
+    main.querySelectorAll('[data-group]').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('.choice'); if (!b || b.disabled) return;
+      const key = g.dataset.group, v = b.dataset.value;
+      a[key] = a[key] === v ? null : v;
+      persist(); refresh(item, a);
+    }));
+
+    main.querySelectorAll('.seg').forEach(el => {
+      const sa = a.segments[el.dataset.seg];
+      el.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => {
+        const v = Number(b.dataset.vote);
+        sa.vote = sa.vote === v ? null : v;
+        persist(); refresh(item, a);
+      });
+      const ta = el.querySelector('textarea');
+      const whisper = item.segments.find(s => s.id === el.dataset.seg).whisper;
+      const orig = el.querySelector('.whisper-orig');
+      const markEdited = () => { const ed = sa.text !== whisper; ta.classList.toggle('edited', ed); orig.hidden = !ed; };
+      ta.oninput = () => { sa.text = ta.value; markEdited(); persist(); refresh(item, a); };
+      el.querySelector('.reset').onclick = () => { sa.text = ta.value = whisper; markEdited(); persist(); refresh(item, a); };
+      el.querySelector('.play-seg').onclick = () => {
+        player.currentTime = Number(el.dataset.start);
+        stopAt = Number(el.dataset.end);
+        player.play();
+      };
+    });
+
+    player.ontimeupdate = () => {
+      if (stopAt !== null && player.currentTime >= stopAt) { player.pause(); stopAt = null; }
+      main.querySelectorAll('.seg').forEach(el => el.classList.toggle('playing',
+        !player.paused && player.currentTime >= Number(el.dataset.start) && player.currentTime < Number(el.dataset.end)));
+    };
+    player.onpause = () => main.querySelectorAll('.seg').forEach(el => el.classList.remove('playing'));
+    player.onseeked = () => { if (player.paused) stopAt = null; };
+
+    const spd = $('spd');
+    spd.onclick = () => { player.playbackRate = player.playbackRate === 1 ? 0.75 : 1; spd.textContent = player.playbackRate === 1 ? '1×' : '0,75×'; };
+
+    $('prev').onclick = () => go(state.current - 1);
+    $('next').onclick = () => {
+      if (state.current < ITEMS.length - 1) return go(state.current + 1);
+      const missing = ITEMS.filter(it => status(it) !== 'done').map(it => it.id);
+      alert(missing.length ? 'Mancano ancora: ' + missing.join(', ') : 'Tutti gli stimoli sono completi. Premi «Esporta risultati» e invia il file.');
+    };
+  }
+
+  function go(i) {
+    if (i < 0 || i >= ITEMS.length) return;
+    state.current = i; stopAt = null; persist(); render(); window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName) || document.querySelector('dialog[open]')) return;
+    if (e.key === 'ArrowRight') go(state.current + 1);
+    if (e.key === 'ArrowLeft') go(state.current - 1);
+  });
+
+  $('rater').value = state.rater;
+  $('rater').oninput = (e) => { state.rater = e.target.value; persist(); };
+
+  $('btnExport').onclick = () => {
+    ITEMS.forEach(ans);
+    const out = {
+      format: 'irr-board-v1', package_created: DATA.meta.created, sample_id: DATA.meta.sample_id || null, rater: state.rater, exported_at: new Date().toISOString(),
+      complete: ITEMS.filter(it => status(it) === 'done').length, total: ITEMS.length,
+      answers: ITEMS.map(it => {
+        const a = state.answers[it.id];
+        return { id: it.id, status: status(it), visione: a.visione, esito: isLocked(it, a) && a.esito !== 'Off-task' ? null : a.esito,
+          non_valutabile: isLocked(it, a),
+          segments: it.segments.map(s => ({ id: s.id, vote: a.segments[s.id].vote, text: a.segments[s.id].text, whisper: s.whisper })) };
+      })
+    };
+    const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    link.href = url; link.download = 'irr_risultati_' + (state.rater || 'valutatore').replace(/\W+/g, '_') + '_' + stamp + '.json';
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  $('btnImport').onclick = () => $('fileImport').click();
+  $('fileImport').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.format !== 'irr-board-v1') throw new Error('formato non riconosciuto');
+      if (!confirm('Sostituire le valutazioni attuali con quelle del file «' + f.name + '»?')) return;
+      state.answers = {};
+      data.answers.forEach(r => {
+        const segs = {};
+        r.segments.forEach(s => segs[s.id] = { text: s.text, vote: s.vote });
+        state.answers[r.id] = { segments: segs, visione: r.visione, esito: r.esito };
+      });
+      if (data.rater) state.rater = data.rater;
+      $('rater').value = state.rater;
+      persist(); render();
+    } catch (err) { alert('Impossibile importare il file: ' + err.message); }
+    e.target.value = '';
+  };
+
+  const resetInput = $('resetInput'), resetConfirm = $('resetConfirm');
+  $('btnReset').onclick = () => {
+    $('resetCount').textContent = ITEMS.filter(it => status(it) !== 'todo').length;
+    resetInput.value = ''; resetConfirm.disabled = true;
+    $('resetDlg').showModal(); resetInput.focus();
+  };
+  resetInput.oninput = () => { resetConfirm.disabled = resetInput.value.trim().toLowerCase() !== 'ricomincia'; };
+  resetInput.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!resetConfirm.disabled) resetConfirm.click(); } };
+  $('resetCancel').onclick = () => $('resetDlg').close();
+  resetConfirm.onclick = () => {
+    if (resetConfirm.disabled) return;
+    try { localStorage.removeItem(STORE_KEY); } catch (e) { /* storage non disponibile */ }
+    state.answers = {}; state.current = 0; stopAt = null;
+    $('savedText').textContent = '';
+    $('resetDlg').close();
+    render(); window.scrollTo(0, 0);
+    $('help').showModal();
+  };
+
+  $('btnHelp').onclick = () => $('help').showModal();
+  $('btnHelpClose').onclick = () => $('help').close();
+  $('zoom').onclick = () => $('zoom').close();
+
+  const firstVisit = !Object.keys(state.answers).length;
+  render();
+  if (firstVisit) $('help').showModal();
+})();
+</script>
+</body>
+</html>

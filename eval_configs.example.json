@@ -1,0 +1,10 @@
+{
+    "description": "Esempio: copiare in eval_configs.json e sostituire provider, modello e impostazioni con i propri.",
+    "provider": "Server Remoto (API OpenAI)",
+    "max_items_per_chunk": 1,
+    "max_tokens_per_chunk": 1500,
+    "max_retries": 2,
+    "runs": [
+        {"model": "your-model-name", "reasoning_effort": "none", "temperature": 0, "repetitions": 1}
+    ]
+}
